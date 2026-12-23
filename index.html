@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>จองคิวตรวจ - Her Health Clinic</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500&family=Prompt:wght@500;600&display=swap" rel="stylesheet">
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --primary: #6BB5FF;
+      --secondary: #6ED1C3;
+      --bg-blue: #EAF5FF;
+      --bg-mint: #E9F9F6;
+      --text: #2C4356;
+    }
+    * { box-sizing: border-box; font-family: 'Noto Sans Thai', sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px 16px;
+      background: linear-gradient(135deg, var(--bg-blue), var(--bg-mint));
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .card {
+      background: #FFFFFF;
+      border-radius: 20px;
+      padding: 24px 20px;
+      max-width: 440px;
+      margin: 0 auto;
+      box-shadow: 0 8px 24px rgba(107, 181, 255, 0.15);
+    }
+    h1 {
+      font-family: 'Prompt', sans-serif;
+      font-size: 20px;
+      margin: 0 0 4px;
+      color: var(--primary);
+      text-align: center;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #6B8295;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      font-family: 'Prompt', sans-serif;
+      font-size: 14px;
+      margin: 14px 0 6px;
+      color: var(--text);
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #D8E8F5;
+      border-radius: 12px;
+      font-size: 15px;
+      background: #FAFDFE;
+      outline: none;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--primary);
+    }
+    .btn {
+      width: 100%;
+      margin-top: 22px;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      color: #FFFFFF;
+      font-family: 'Prompt', sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status {
+      text-align: center;
+      font-size: 13px;
+      margin-top: 12px;
+      color: #4A9E92;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>จองคิวตรวจ</h1>
+    <div class="subtitle">คลินิกสูตินรีเวช เฮอร์เฮลท์ (Her Health Clinic)</div>
+
+    <form id="bookingForm">
+      <label for="patientName">1. ชื่อคนไข้</label>
+      <input type="text" id="patientName" placeholder="กรอกชื่อ–นามสกุล" required />
+
+      <label for="symptoms">2. อาการเบื้องต้น</label>
+      <textarea id="symptoms" rows="3" placeholder="เช่น ตรวจสุขภาพประจำปี, ฝากครรภ์, ปวดท้องน้อย" required></textarea>
+
+      <label for="visitDate">3. วันที่เข้ามาตรวจ</label>
+      <input type="date" id="visitDate" required />
+
+      <label for="visitTime">4. เวลาที่สะดวก</label>
+      <select id="visitTime" required>
+        <option value="">-- เลือกเวลา --</option>
+        <option value="09:00 น.">09:00 น.</option>
+        <option value="10:00 น.">10:00 น.</option>
+        <option value="11:00 น.">11:00 น.</option>
+        <option value="13:00 น.">13:00 น.</option>
+        <option value="14:00 น.">14:00 น.</option>
+        <option value="15:00 น.">15:00 น.</option>
+        <option value="16:00 น.">16:00 น.</option>
+        <option value="17:00 น.">17:00 น.</option>
+        <option value="18:00 น.">18:00 น.</option>
+      </select>
+
+      <button type="submit" class="btn" id="submitBtn">ยืนยันการจองคิว</button>
+      <div class="status" id="statusMsg"></div>
+    </form>
+  </div>
+
+  <script>
+    const LIFF_ID = "2013388857-2GLbkcDm";
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbx2P5hwkMwwIJXd0GnkGYUt-sS4B2HOPCqWkIG8x-Bjep_HOZ9F-ZrKIH6DKYKUjuVUhg/exec";
+
+    // ตั้งค่าให้เลือกได้ตั้งแต่วันนี้เป็นต้นไป
+    const today = new Date().toISOString().split("T")[0];
+    document.getElementById("visitDate").setAttribute("min", today);
+
+    let lineProfile = { userId: "", displayName: "" };
+
+    async function initLiff() {
+      await liff.init({ liffId: LIFF_ID });
+      if (!liff.isLoggedIn()) {
+        liff.login();
+        return;
+      }
+      lineProfile = await liff.getProfile();
+    }
+    initLiff();
+
+    // แปลงวันที่ YYYY-MM-DD เป็น DD/MM/YYYY
+    function formatThaiDate(dateStr) {
+      const [y, m, d] = dateStr.split("-");
+      return `${d}/${m}/${Number(y) + 543}`;
+    }
+
+    document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+      const statusMsg = document.getElementById("statusMsg");
+      btn.disabled = true;
+      statusMsg.textContent = "กำลังบันทึกข้อมูลการจอง...";
+
+      const name = document.getElementById("patientName").value.trim();
+      const symptoms = document.getElementById("symptoms").value.trim();
+      const rawDate = document.getElementById("visitDate").value;
+      const dateText = formatThaiDate(rawDate);
+      const time = document.getElementById("visitTime").value;
+
+      try {
+        // 1. ส่งข้อมูลไปบันทึกที่ Google Sheets
+        await fetch(GAS_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: lineProfile.userId,
+            lineName: lineProfile.displayName,
+            patientName: name,
+            symptoms: symptoms,
+            visitDate: dateText,
+            visitTime: time
+          })
+        });
+
+        // 2. ส่งการ์ดยืนยันคิว (Flex Message) เข้าแชต LINE
+        if (liff.isInClient()) {
+          await liff.sendMessages([
+            {
+              type: "flex",
+              altText: `ยืนยันการจองคิวตรวจคุณ ${name} วันที่ ${dateText} เวลา ${time}`,
+              contents: {
+                type: "bubble",
+                header: {
+                  type: "box",
+                  layout: "vertical",
+                  backgroundColor: "#6BB5FF",
+                  paddingAll: "18px",
+                  contents: [
+                    {
+                      type: "text",
+                      text: "ยืนยันการจองคิวตรวจ",
+                      color: "#FFFFFF",
+                      weight: "bold",
+                      size: "lg",
+                      align: "center"
+                    },
+                    {
+                      type: "text",
+                      text: "Her Health Clinic",
+                      color: "#EAF5FF",
+                      size: "xs",
+                      align: "center",
+                      margin: "xs"
+                    }
+                  ]
+                },
+                body: {
+                  type: "box",
+                  layout: "vertical",
+                  spacing: "sm",
+                  paddingAll: "20px",
+                  backgroundColor: "#FFFFFF",
+                  contents: [
+                    {
+                      type: "box",
+                      layout: "horizontal",
+                      contents: [
+                        { type: "text", text: "ชื่อคนไข้", color: "#6B8295", size: "sm", flex: 2 },
+                        { type: "text", text: name, color: "#2C4356", size: "sm", weight: "bold", flex: 3, wrap: true }
+                      ]
+                    },
+                    {
+                      type: "box",
+                      layout: "horizontal",
+                      contents: [
+                        { type: "text", text: "อาการเบื้องต้น", color: "#6B8295", size: "sm", flex: 2 },
+                        { type: "text", text: symptoms, color: "#2C4356", size: "sm", flex: 3, wrap: true }
+                      ]
+                    },
+                    { type: "separator", margin: "md" },
+                    {
+                      type: "box",
+                      layout: "horizontal",
+                      margin: "md",
+                      contents: [
+                        { type: "text", text: "วันที่ตรวจ", color: "#6B8295", size: "sm", flex: 2 },
+                        { type: "text", text: dateText, color: "#6ED1C3", size: "md", weight: "bold", flex: 3 }
+                      ]
+                    },
+                    {
+                      type: "box",
+                      layout: "horizontal",
+                      contents: [
+                        { type: "text", text: "เวลา", color: "#6B8295", size: "sm", flex: 2 },
+                        { type: "text", text: time, color: "#6BB5FF", size: "md", weight: "bold", flex: 3 }
+                      ]
+                    }
+                  ]
+                },
+                footer: {
+                  type: "box",
+                  layout: "vertical",
+                  backgroundColor: "#E9F9F6",
+                  paddingAll: "12px",
+                  contents: [
+                    {
+                      type: "text",
+                      text: "ได้รับข้อมูลแล้วค่ะ รอแอดมินยืนยันคิวนะคะ",
+                      size: "xs",
+                      color: "#3A7F75",
+                      align: "center",
+                      wrap: true
+                    }
+                  ]
+                }
+              }
+            }
+          ]);
+          liff.closeWindow();
+        } else {
+          statusMsg.textContent = "บันทึกการจองเรียบร้อยแล้วค่ะ (เปิดผ่านแอป LINE เพื่อรับการ์ดยืนยัน)";
+        }
+      } catch (err) {
+        statusMsg.textContent = "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้งค่ะ";
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
