@@ -14,7 +14,10 @@
       --bg-mint: #E9F9F6;
       --text: #2C4356;
     }
-    * { box-sizing: border-box; font-family: 'Noto Sans Thai', sans-serif; }
+    * {
+      box-sizing: border-box;
+      font-family: 'Noto Sans Thai', sans-serif;
+    }
     body {
       margin: 0;
       padding: 20px 16px;
@@ -29,6 +32,7 @@
       max-width: 440px;
       margin: 0 auto;
       box-shadow: 0 8px 24px rgba(107, 181, 255, 0.15);
+      overflow: hidden;
     }
     h1 {
       font-family: 'Prompt', sans-serif;
@@ -50,22 +54,35 @@
       margin: 14px 0 6px;
       color: var(--text);
     }
-   input, textarea, select {
-  width: 100%;
-  max-width: 100%;
-  min-height: 46px;
-  padding: 12px 14px;
-  border: 1.5px solid #D8E8F5;
-  border-radius: 12px;
-  font-size: 15px;
-  background: #FAFDFE;
-  outline: none;
-  display: block;
-  -webkit-appearance: none;
-  appearance: none;
-}
+    input, textarea, select {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-height: 46px;
+      padding: 12px 14px;
+      border: 1.5px solid #D8E8F5;
+      border-radius: 12px;
+      font-size: 15px;
+      background: #FAFDFE;
+      color: var(--text);
+      outline: none;
+      display: block;
+      -webkit-appearance: none;
+      appearance: none;
+    }
     input:focus, textarea:focus, select:focus {
       border-color: var(--primary);
+    }
+    select:disabled {
+      background: #F1F5F8;
+      color: #8A9BA8;
+    }
+    .hint {
+      color: #6B8295;
+      display: block;
+      margin-top: 6px;
+      font-size: 12px;
+      line-height: 1.5;
     }
     .btn {
       width: 100%;
@@ -80,7 +97,10 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
     .status {
       text-align: center;
       font-size: 13px;
@@ -103,7 +123,7 @@
 
       <label for="visitDate">3. วันที่เข้ามาตรวจ</label>
       <input type="date" id="visitDate" required />
-      <small style="color:#6B8295; display:block; margin-top:4px; font-size:12px;">
+      <small class="hint">
         เปิดทำการ: จ./อ./พฤ. 17:00–19:30 น. | ศ. 16:00–17:30 น. | อา. 13:00–17:30 น.<br>
         (ปิดทำการวันพุธและวันเสาร์)
       </small>
@@ -125,42 +145,24 @@
     const visitDateInput = document.getElementById("visitDate");
     const visitTimeSelect = document.getElementById("visitTime");
 
-    // ล็อกไม่ให้เลือกวันที่ย้อนหลัง (ใช้เวลาเครื่องตามโซนไทย)
+    // ตารางเวลาทำการ (0=อาทิตย์, 1=จันทร์, 2=อังคาร, 3=พุธ, 4=พฤหัส, 5=ศุกร์, 6=เสาร์)
+    const TIME_SLOTS = {
+      1: ["17:00 น.", "17:30 น.", "18:00 น.", "18:30 น.", "19:00 น.", "19:30 น."],
+      2: ["17:00 น.", "17:30 น.", "18:00 น.", "18:30 น.", "19:00 น.", "19:30 น."],
+      4: ["17:00 น.", "17:30 น.", "18:00 น.", "18:30 น.", "19:00 น.", "19:30 น."],
+      5: ["16:00 น.", "16:30 น.", "17:00 น.", "17:30 น."],
+      0: [
+        "13:00 น.", "13:30 น.", "14:00 น.", "14:30 น.", "15:00 น.",
+        "15:30 น.", "16:00 น.", "16:30 น.", "17:00 น.", "17:30 น."
+      ]
+    };
+
+    // ล็อกไม่ให้เลือกวันที่ย้อนหลัง
     const today = new Date();
     const yyyy = today.getFullYear();
     const mm = String(today.getMonth() + 1).padStart(2, "0");
     const dd = String(today.getDate()).padStart(2, "0");
     visitDateInput.min = `${yyyy}-${mm}-${dd}`;
-
-    let lineProfile = { userId: "", displayName: "" };
-
-    async function initLiff() {
-      await liff.init({ liffId: LIFF_ID });
-      if (!liff.isLoggedIn()) {
-        liff.login();
-        return;
-      }
-      lineProfile = await liff.getProfile();
-    }
-    initLiff();
-
-    // แปลงวันที่ YYYY-MM-DD เป็น DD/MM/YYYY (พ.ศ.)
-    function formatThaiDate(dateStr) {
-      const [y, m, d] = dateStr.split("-");
-      return `${d}/${m}/${Number(y) + 543}`;
-    }
-
-    // ตารางเวลาทำการ (0=อาทิตย์, 1=จันทร์, 2=อังคาร, 3=พุธ, 4=พฤหัส, 5=ศุกร์, 6=เสาร์)
-    const TIME_SLOTS = {
-      1: ['17:00 น.', '17:30 น.', '18:00 น.', '18:30 น.', '19:00 น.', '19:30 น.'], // จันทร์
-      2: ['17:00 น.', '17:30 น.', '18:00 น.', '18:30 น.', '19:00 น.', '19:30 น.'], // อังคาร
-      4: ['17:00 น.', '17:30 น.', '18:00 น.', '18:30 น.', '19:00 น.', '19:30 น.'], // พฤหัส
-      5: ['16:00 น.', '16:30 น.', '17:00 น.', '17:30 น.'],                         // ศุกร์
-      0: [                                                                         // อาทิตย์
-        '13:00 น.', '13:30 น.', '14:00 น.', '14:30 น.', '15:00 น.',
-        '15:30 น.', '16:00 น.', '16:30 น.', '17:00 น.', '17:30 น.'
-      ]
-    };
 
     function updateVisitTimeOptions() {
       const dateVal = visitDateInput.value;
@@ -184,7 +186,7 @@
 
       visitTimeSelect.disabled = false;
       visitTimeSelect.innerHTML = '<option value="">-- เลือกเวลา --</option>';
-      slots.forEach(slot => {
+      slots.forEach(function (slot) {
         const opt = document.createElement("option");
         opt.value = slot;
         opt.textContent = slot;
@@ -192,11 +194,33 @@
       });
     }
 
-   visitDateInput.addEventListener("change", updateVisitTimeOptions);
-visitDateInput.addEventListener("input", updateVisitTimeOptions);
-updateVisitTimeOptions();
+    visitDateInput.addEventListener("change", updateVisitTimeOptions);
+    visitDateInput.addEventListener("input", updateVisitTimeOptions);
+    updateVisitTimeOptions();
 
-    document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+    // แปลงวันที่ YYYY-MM-DD เป็น DD/MM/YYYY (พ.ศ.)
+    function formatThaiDate(dateStr) {
+      const [y, m, d] = dateStr.split("-");
+      return `${d}/${m}/${Number(y) + 543}`;
+    }
+
+    let lineProfile = { userId: "", displayName: "" };
+
+    async function initLiff() {
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+        lineProfile = await liff.getProfile();
+      } catch (err) {
+        console.error("LIFF init error:", err);
+      }
+    }
+    initLiff();
+
+    document.getElementById("bookingForm").addEventListener("submit", async function (e) {
       e.preventDefault();
       const btn = document.getElementById("submitBtn");
       const statusMsg = document.getElementById("statusMsg");
@@ -210,7 +234,6 @@ updateVisitTimeOptions();
       const time = visitTimeSelect.value;
 
       try {
-        // 1. ส่งข้อมูลไปบันทึกที่ Google Sheets
         await fetch(GAS_URL, {
           method: "POST",
           mode: "no-cors",
@@ -225,8 +248,7 @@ updateVisitTimeOptions();
           })
         });
 
-        // 2. ส่งการ์ดยืนยันคิว (Flex Message) เข้าแชต LINE
-        if (liff.isInClient()) {
+        if (typeof liff !== "undefined" && liff.isInClient()) {
           await liff.sendMessages([
             {
               type: "flex",
@@ -288,3 +310,46 @@ updateVisitTimeOptions();
                       contents: [
                         { type: "text", text: "วันที่ตรวจ", color: "#6B8295", size: "sm", flex: 2 },
                         { type: "text", text: dateText, color: "#6ED1C3", size: "md", weight: "bold", flex: 3 }
+                      ]
+                    },
+                    {
+                      type: "box",
+                      layout: "horizontal",
+                      contents: [
+                        { type: "text", text: "เวลา", color: "#6B8295", size: "sm", flex: 2 },
+                        { type: "text", text: time, color: "#6BB5FF", size: "md", weight: "bold", flex: 3 }
+                      ]
+                    }
+                  ]
+                },
+                footer: {
+                  type: "box",
+                  layout: "vertical",
+                  backgroundColor: "#E9F9F6",
+                  paddingAll: "12px",
+                  contents: [
+                    {
+                      type: "text",
+                      text: "ได้รับข้อมูลแล้วค่ะ รอแอดมินยืนยันคิวนะคะ",
+                      size: "xs",
+                      color: "#3A7F75",
+                      align: "center",
+                      wrap: true
+                    }
+                  ]
+                }
+              }
+            }
+          ]);
+          liff.closeWindow();
+        } else {
+          statusMsg.textContent = "บันทึกการจองเรียบร้อยแล้วค่ะ (เปิดผ่านแอป LINE เพื่อรับการ์ดยืนยัน)";
+        }
+      } catch (err) {
+        statusMsg.textContent = "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้งค่ะ";
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
