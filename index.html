@@ -50,15 +50,20 @@
       margin: 14px 0 6px;
       color: var(--text);
     }
-    input, textarea, select {
-      width: 100%;
-      padding: 12px 14px;
-      border: 1.5px solid #D8E8F5;
-      border-radius: 12px;
-      font-size: 15px;
-      background: #FAFDFE;
-      outline: none;
-    }
+   input, textarea, select {
+  width: 100%;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 12px 14px;
+  border: 1.5px solid #D8E8F5;
+  border-radius: 12px;
+  font-size: 15px;
+  background: #FAFDFE;
+  outline: none;
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+}
     input:focus, textarea:focus, select:focus {
       border-color: var(--primary);
     }
@@ -187,7 +192,9 @@
       });
     }
 
-    visitDateInput.addEventListener("change", updateVisitTimeOptions);
+   visitDateInput.addEventListener("change", updateVisitTimeOptions);
+visitDateInput.addEventListener("input", updateVisitTimeOptions);
+updateVisitTimeOptions();
 
     document.getElementById("bookingForm").addEventListener("submit", async (e) => {
       e.preventDefault();
