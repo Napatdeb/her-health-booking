@@ -97,21 +97,16 @@
       <textarea id="symptoms" rows="3" placeholder="เช่น ตรวจสุขภาพประจำปี, ฝากครรภ์, ปวดท้องน้อย" required></textarea>
 
       <label for="visitDate">3. วันที่เข้ามาตรวจ</label>
-      <input type="date" id="visitDate" required />
+     <input type="date" id="visitDate" required />
+<small style="color:#6B8295; display:block; margin-top:4px; font-size:12px;">
+  เปิดทำการ: จ./อ./พฤ. 17:00–19:30 น. | ศ. 16:00–17:30 น. | อา. 13:00–17:30 น.<br>
+  (ปิดทำการวันพุธและวันเสาร์)
+</small>
 
-      <label for="visitTime">4. เวลาที่สะดวก</label>
-      <select id="visitTime" required>
-        <option value="">-- เลือกเวลา --</option>
-        <option value="09:00 น.">09:00 น.</option>
-        <option value="10:00 น.">10:00 น.</option>
-        <option value="11:00 น.">11:00 น.</option>
-        <option value="13:00 น.">13:00 น.</option>
-        <option value="14:00 น.">14:00 น.</option>
-        <option value="15:00 น.">15:00 น.</option>
-        <option value="16:00 น.">16:00 น.</option>
-        <option value="17:00 น.">17:00 น.</option>
-        <option value="18:00 น.">18:00 น.</option>
-      </select>
+<label for="visitTime">4. เวลาที่สะดวก</label>
+<select id="visitTime" required disabled>
+  <option value="">-- กรุณาเลือกวันที่ก่อน --</option>
+</select>
 
       <button type="submit" class="btn" id="submitBtn">ยืนยันการจองคิว</button>
       <div class="status" id="statusMsg"></div>
@@ -143,7 +138,59 @@
       const [y, m, d] = dateStr.split("-");
       return `${d}/${m}/${Number(y) + 543}`;
     }
+// ตารางเวลาทำการ (0=อาทิตย์, 1=จันทร์, 2=อังคาร, 3=พุธ, 4=พฤหัส, 5=ศุกร์, 6=เสาร์)
+const TIME_SLOTS = {
+  1: ['17:00 น.', '17:30 น.', '18:00 น.', '18:30 น.', '19:00 น.', '19:30 น.'], // จันทร์
+  2: ['17:00 น.', '17:30 น.', '18:00 น.', '18:30 น.', '19:00 น.', '19:30 น.'], // อังคาร
+  4: ['17:00 น.', '17:30 น.', '18:00 น.', '18:30 น.', '19:00 น.', '19:30 น.'], // พฤหัส
+  5: ['16:00 น.', '16:30 น.', '17:00 น.', '17:30 น.'],                         // ศุกร์
+  0: [                                                                         // อาทิตย์
+    '13:00 น.', '13:30 น.', '14:00 น.', '14:30 น.', '15:00 น.',
+    '15:30 น.', '16:00 น.', '16:30 น.', '17:00 น.', '17:30 น.'
+  ]
+};
 
+const visitDateInput = document.getElementById('visitDate');
+const visitTimeSelect = document.getElementById('visitTime');
+
+function updateVisitTimeOptions() {
+  const dateVal = visitDateInput.value;
+  visitTimeSelect.innerHTML = '';
+
+  if (!dateVal) {
+    visitTimeSelect.innerHTML = '<option value="">-- กรุณาเลือกวันที่ก่อน --</option>';
+    visitTimeSelect.disabled = true;
+    return;
+  }
+
+  const [y, m, d] = dateVal.split('-').map(Number);
+  const dayOfWeek = new Date(y, m - 1, d).getDay();
+  const slots = TIME_SLOTS[dayOfWeek];
+
+  if (!slots || slots.length === 0) {
+    visitTimeSelect.innerHTML = '<option value="">คลินิกปิดทำการ (กรุณาเลือกวันอื่น)</option>';
+    visitTimeSelect.disabled = true;
+    return;
+  }
+
+  visitTimeSelect.disabled = false;
+  visitTimeSelect.innerHTML = '<option value="">-- เลือกเวลา --</option>';
+  slots.forEach(slot => {
+    const opt = document.createElement('option');
+    opt.value = slot;
+    opt.textContent = slot;
+    visitTimeSelect.appendChild(opt);
+  });
+}
+
+visitDateInput.addEventListener('change', updateVisitTimeOptions);
+
+// ล็อกไม่ให้เลือกวันที่ย้อนหลัง
+const today = new Date();
+const yyyy = today.getFullYear();
+const mm = String(today.getMonth() + 1).padStart(2, '0');
+const dd = String(today.getDate()).padStart(2, '0');
+visitDateInput.min = `${yyyy}-${mm}-${dd}`;
     document.getElementById("bookingForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = document.getElementById("submitBtn");
