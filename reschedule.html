@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ขอเลื่อนนัดหมาย</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    body { font-family: sans-serif; padding: 16px; background: #f5f7fa; color: #222; margin: 0; }
+    .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); max-width: 440px; margin: 12px auto; }
+    h2 { margin: 0 0 8px 0; color: #06C755; font-size: 20px; }
+    p.sub { margin: 0 0 16px 0; font-size: 13px; color: #666; }
+    label { display: block; margin-top: 12px; font-weight: bold; font-size: 14px; }
+    input, select, textarea { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 15px; background: #fff; }
+    .row-2 { display: flex; gap: 10px; }
+    .row-2 > div { flex: 1; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; }
+    .checkbox-row input { width: auto; margin: 0; }
+    button { width: 100%; margin-top: 20px; padding: 12px; background: #06C755; color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
+    button:disabled { background: #aaa; }
+    .success { text-align: center; padding: 24px 0; }
+  </style>
+</head>
+<body>
+  <div class="card" id="formCard">
+    <h2>ขอเลื่อนนัดหมาย</h2>
+    <p class="sub" id="statusText">กำลังเชื่อมต่อ LINE...</p>
+
+    <label>ชื่อคนไข้ *</label>
+    <input type="text" id="patientName" placeholder="เช่น สมหญิง ใจดี" required>
+
+    <label>เบอร์โทร *</label>
+    <input type="tel" id="phone" placeholder="เช่น 081-234-5678" required>
+
+    <div class="row-2">
+      <div><label>วันที่นัดเดิม</label><input type="date" id="origDate"></div>
+      <div><label>เวลาที่นัดเดิม</label><input type="time" id="origTime"></div>
+    </div>
+
+    <label>รายการตรวจ</label>
+    <select id="service">
+      <option value="">-- เลือกรายการตรวจ --</option>
+      <option value="ตรวจสูตินรีเวชทั่วไป">ตรวจสูตินรีเวชทั่วไป</option>
+      <option value="ฝากครรภ์ / ติดตามครรภ์">ฝากครรภ์ / ติดตามครรภ์</option>
+      <option value="อัลตราซาวด์">อัลตราซาวด์</option>
+      <option value="ตรวจคัดกรอง / Lab / NIPT">ตรวจคัดกรอง / Lab / NIPT</option>
+      <option value="รับยา / ฟังผล">รับยา / ฟังผล</option>
+      <option value="อื่นๆ">อื่นๆ</option>
+    </select>
+
+    <div class="row-2">
+      <div><label>วันที่ขอเลื่อนใหม่ *</label><input type="date" id="newDate" required></div>
+      <div><label>เวลาที่ขอเลื่อนใหม่ *</label><input type="time" id="newTime" required></div>
+    </div>
+
+    <label>หมายเหตุ</label>
+    <textarea id="note" rows="2" placeholder="เช่น สะดวกช่วงเย็นหลัง 17.00 น."></textarea>
+
+    <label class="checkbox-row">
+      <input type="checkbox" id="wantReminder" checked>
+      <span>ต้องการรับแจ้งเตือนทาง LINE ก่อนถึงวันนัดใหม่ 1 วัน</span>
+    </label>
+
+    <button id="submitBtn" onclick="sendForm()" disabled>กำลังโหลดข้อมูล...</button>
+  </div>
+
+  <script>
+    const LIFF_ID = 'วาง_LIFF_ID_ของหน้าขอเลื่อนที่นี่';
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbwTkzXy266T8RmnU67jBZW1AyEcKi3_17XaLUxuGYldRdqjzrMeu-XbJqvUKtQ1_lQGwA/exec';
+    let lineUserId = '';
+
+    async function initLiff() {
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+        const profile = await liff.getProfile();
+        lineUserId = profile.userId;
+        document.getElementById('statusText').innerText = 'กรุณากรอกรายละเอียดด้านล่าง เจ้าหน้าที่จะตรวจสอบคิวและยืนยันกลับอีกครั้งค่ะ';
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = false;
+        btn.innerText = 'ส่งคำขอเลื่อนนัด';
+      } catch (err) {
+        document.getElementById('statusText').innerText = 'เชื่อมต่อ LINE ไม่สำเร็จ: ' + err.message;
+      }
+    }
+
+    async function sendForm() {
+      const payload = {
+        action: 'reschedule',
+        userId: lineUserId,
+        name: document.getElementById('patientName').value.trim(),
+        phone: document.getElementById('phone').value.trim(),
+        origDate: document.getElementById('origDate').value,
+        origTime: document.getElementById('origTime').value,
+        service: document.getElementById('service').value,
+        newDate: document.getElementById('newDate').value,
+        newTime: document.getElementById('newTime').value,
+        note: document.getElementById('note').value.trim(),
+        wantReminder: document.getElementById('wantReminder').checked ? 'ต้องการแจ้งเตือน' : 'ไม่รับแจ้งเตือน'
+      };
+
+      if (!payload.name || !payload.phone || !payload.newDate || !payload.newTime) {
+        alert('กรุณากรอกชื่อ เบอร์โทร และวัน-เวลาที่ขอเลื่อนใหม่ให้ครบ');
+        return;
+      }
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.innerText = 'กำลังบันทึก...';
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        document.getElementById('formCard').innerHTML =
+          '<div class="success"><h2>✅ ส่งคำขอเรียบร้อย</h2><p>เจ้าหน้าที่จะตรวจสอบคิวและยืนยันวันนัดกลับทาง LINE อีกครั้งค่ะ</p></div>';
+        setTimeout(() => { if (liff.isInClient()) liff.closeWindow(); }, 2000);
+      } catch (err) {
+        alert('ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        btn.disabled = false;
+        btn.innerText = 'ส่งคำขอเลื่อนนัด';
+      }
+    }
+
+    initLiff();
+  </script>
+</body>
+</html>
